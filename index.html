@@ -1,0 +1,550 @@
+import { useState, useEffect, useRef } from "react";
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
+
+const SUGGESTIONS = [
+  ["iPhone 16", "Samsung Galaxy S25"],
+  ["Python", "JavaScript"],
+  ["Gym workout", "Home workout"],
+  ["Mac", "Windows PC"],
+  ["Creatine", "Pre-workout"],
+  ["Netflix", "Disney+"],
+  ["Messi", "Ronaldo"],
+  ["React", "Vue"],
+];
+
+const s = {
+  app: { display: "flex", height: "100vh", overflow: "hidden" },
+  sidebar: {
+    width: 220, background: "var(--bg2)", borderRight: "0.5px solid var(--border)",
+    display: "flex", flexDirection: "column", flexShrink: 0,
+  },
+  sidebarHeader: {
+    padding: "16px", borderBottom: "0.5px solid var(--border)",
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+  },
+  logo: { fontFamily: "var(--font-display)", fontSize: 16, fontWeight: 700, color: "var(--accent)" },
+  themeBtn: {
+    background: "none", border: "0.5px solid var(--border2)", borderRadius: 8,
+    padding: "4px 8px", cursor: "pointer", color: "var(--text2)", fontSize: 13,
+  },
+  sidebarBody: { flex: 1, overflowY: "auto", padding: 8 },
+  histLabel: { fontSize: 10, color: "var(--text3)", padding: "8px 4px 4px", textTransform: "uppercase", letterSpacing: "0.07em", fontWeight: 500 },
+  histItem: (active) => ({
+    padding: "7px 10px", borderRadius: 8, cursor: "pointer", marginBottom: 2,
+    fontSize: 12, color: active ? "var(--text)" : "var(--text2)",
+    background: active ? "var(--bg3)" : "none",
+    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+    transition: "all 0.15s",
+  }),
+  clearBtn: {
+    margin: 8, padding: "7px 10px", border: "0.5px solid var(--border)",
+    borderRadius: 8, background: "none", color: "var(--text3)", fontSize: 11,
+    cursor: "pointer", width: "calc(100% - 16px)", transition: "color 0.15s",
+  },
+  main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
+  topBar: {
+    padding: "14px 24px", borderBottom: "0.5px solid var(--border)",
+    background: "var(--bg2)", display: "flex", alignItems: "center", justifyContent: "space-between",
+  },
+  topTitle: { fontFamily: "var(--font-display)", fontSize: 15, fontWeight: 600 },
+  topSub: { fontSize: 11, color: "var(--text3)", marginTop: 1 },
+  content: { flex: 1, overflowY: "auto", padding: "20px 24px" },
+  inputSection: {
+    background: "var(--bg2)", border: "0.5px solid var(--border)",
+    borderRadius: "var(--radius)", padding: 16, marginBottom: 16,
+  },
+  itemsRow: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 },
+  itemInput: {
+    flex: 1, minWidth: 100, background: "var(--bg3)", border: "0.5px solid var(--border2)",
+    borderRadius: 8, padding: "8px 12px", color: "var(--text)", fontSize: 13, outline: "none",
+    transition: "border-color 0.15s",
+  },
+  vsBadge: {
+    fontSize: 10, fontWeight: 600, color: "var(--text3)", padding: "3px 7px",
+    background: "var(--bg3)", borderRadius: 6, flexShrink: 0,
+  },
+  addBtn: {
+    background: "none", border: "0.5px dashed var(--border2)", borderRadius: 8,
+    padding: "8px 12px", color: "var(--text3)", fontSize: 12, cursor: "pointer",
+    whiteSpace: "nowrap", transition: "all 0.15s", flexShrink: 0,
+  },
+  removeBtn: {
+    background: "none", border: "none", color: "var(--text3)", cursor: "pointer",
+    fontSize: 16, padding: "0 2px", lineHeight: 1, flexShrink: 0,
+  },
+  btnRow: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" },
+  btnPrimary: {
+    padding: "8px 18px", borderRadius: 8, fontSize: 13, cursor: "pointer",
+    fontWeight: 600, border: "none", background: "var(--accent)", color: "#fff",
+    transition: "background 0.15s", fontFamily: "var(--font)",
+  },
+  btnSecondary: {
+    padding: "8px 18px", borderRadius: 8, fontSize: 13, cursor: "pointer",
+    fontWeight: 500, border: "0.5px solid var(--border2)", background: "none",
+    color: "var(--text2)", transition: "all 0.15s", fontFamily: "var(--font)",
+  },
+  swapBtn: {
+    background: "none", border: "0.5px solid var(--border2)", borderRadius: 8,
+    padding: "8px 10px", cursor: "pointer", color: "var(--text3)", fontSize: 14,
+    transition: "all 0.15s",
+  },
+  chips: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 },
+  chip: {
+    padding: "4px 10px", background: "var(--bg3)", border: "0.5px solid var(--border2)",
+    borderRadius: 20, fontSize: 11, color: "var(--text3)", cursor: "pointer", transition: "all 0.15s",
+  },
+  resultBox: { background: "var(--bg2)", border: "0.5px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" },
+  resultHeader: {
+    padding: "12px 16px", borderBottom: "0.5px solid var(--border)",
+    display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8,
+  },
+  resultTitle: { fontFamily: "var(--font-display)", fontSize: 14, fontWeight: 600 },
+  winnerBadge: {
+    background: "var(--accent)", color: "#fff", fontSize: 10, fontWeight: 600,
+    padding: "3px 10px", borderRadius: 20,
+  },
+  resultBody: { padding: 16 },
+  sideGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 },
+  multiGrid: (n) => ({ display: "grid", gridTemplateColumns: `repeat(${Math.min(n, 3)}, 1fr)`, gap: 12 }),
+  itemCard: (isWinner) => ({
+    background: "var(--bg3)", border: isWinner ? "1.5px solid var(--accent)" : "0.5px solid var(--border2)",
+    borderRadius: 10, overflow: "hidden",
+  }),
+  itemCardHeader: {
+    padding: "10px 14px", borderBottom: "0.5px solid var(--border2)",
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+  },
+  itemCardName: { fontSize: 13, fontWeight: 600, color: "var(--text)" },
+  winStar: { fontSize: 11, color: "#f59e0b", fontWeight: 600 },
+  itemCardBody: { padding: "12px 14px" },
+  summary: { fontSize: 12, color: "var(--text2)", lineHeight: 1.65, marginBottom: 10 },
+  prosConsGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 },
+  proConBox: { background: "var(--bg2)", borderRadius: 8, padding: 8 },
+  proConTitle: (type) => ({
+    fontSize: 10, fontWeight: 600, marginBottom: 4,
+    color: type === "pro" ? "var(--success)" : "var(--danger)",
+    textTransform: "uppercase", letterSpacing: "0.05em",
+  }),
+  proConItem: { fontSize: 11, color: "var(--text2)", marginLeft: 12, marginBottom: 2, lineHeight: 1.5 },
+  chatSection: { marginTop: 10, borderTop: "0.5px solid var(--border2)", paddingTop: 10 },
+  chatTitle: { fontSize: 10, color: "var(--text3)", marginBottom: 6, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" },
+  chatMsgs: { maxHeight: 130, overflowY: "auto", marginBottom: 6 },
+  chatMsg: (role) => ({ fontSize: 11, padding: "3px 0", lineHeight: 1.55, color: role === "user" ? "var(--accent3)" : "var(--text2)" }),
+  chatRow: { display: "flex", gap: 4 },
+  chatInput: {
+    flex: 1, background: "var(--bg2)", border: "0.5px solid var(--border2)",
+    borderRadius: 6, padding: "5px 8px", color: "var(--text)", fontSize: 11, outline: "none",
+  },
+  chatSend: {
+    background: "var(--accent)", border: "none", borderRadius: 6,
+    padding: "5px 10px", color: "#fff", fontSize: 11, cursor: "pointer", fontFamily: "var(--font)",
+  },
+  tableWrap: { overflowX: "auto", marginTop: 12, borderRadius: 8, border: "0.5px solid var(--border2)" },
+  table: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
+  verdict: { background: "var(--bg3)", borderRadius: 10, padding: "12px 14px", marginTop: 12 },
+  verdictLabel: { fontSize: 10, color: "var(--text3)", marginBottom: 4, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" },
+  verdictText: { fontSize: 13, color: "var(--text)", lineHeight: 1.65 },
+  thinking: { display: "flex", alignItems: "center", gap: 10, padding: 20, color: "var(--text3)", fontSize: 13 },
+  dot: (i) => ({
+    display: "inline-block", width: 6, height: 6, borderRadius: "50%",
+    background: "var(--accent)", animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite`,
+  }),
+  empty: { textAlign: "center", padding: "48px 20px", color: "var(--text3)" },
+  emptyIcon: { fontSize: 36, marginBottom: 10 },
+  emptyText: { fontSize: 13 },
+};
+
+function Thinking() {
+  return (
+    <div style={s.thinking}>
+      <span>Thinking</span>
+      <span style={{ display: "flex", gap: 3 }}>
+        {[0, 1, 2].map(i => <span key={i} style={s.dot(i)} />)}
+      </span>
+    </div>
+  );
+}
+
+function ItemChat({ itemName }) {
+  const [msgs, setMsgs] = useState([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const msgsRef = useRef(null);
+  const historyRef = useRef([]);
+
+  useEffect(() => {
+    if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight;
+  }, [msgs]);
+
+  async function sendChat() {
+    const q = input.trim();
+    if (!q || loading) return;
+    setInput("");
+    setMsgs(m => [...m, { role: "user", text: q }]);
+    setLoading(true);
+    try {
+      const res = await fetch(`${BACKEND_URL}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemName, question: q, history: historyRef.current }),
+      });
+      const data = await res.json();
+      historyRef.current = [...historyRef.current, { role: "user", content: q }, { role: "assistant", content: data.reply }];
+      setMsgs(m => [...m, { role: "ai", text: data.reply }]);
+    } catch {
+      setMsgs(m => [...m, { role: "ai", text: "Error — please try again" }]);
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div style={s.chatSection}>
+      <div style={s.chatTitle}>Ask about {itemName}</div>
+      <div style={s.chatMsgs} ref={msgsRef}>
+        {msgs.map((m, i) => (
+          <div key={i} style={s.chatMsg(m.role)}>
+            <b>{m.role === "user" ? "You" : "AI"}:</b> {m.text}
+          </div>
+        ))}
+        {loading && <div style={s.chatMsg("ai")}><b>AI:</b> Thinking...</div>}
+      </div>
+      <div style={s.chatRow}>
+        <input
+          style={s.chatInput}
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && sendChat()}
+          placeholder={`Ask anything about ${itemName}...`}
+        />
+        <button style={s.chatSend} onClick={sendChat}>↑</button>
+      </div>
+    </div>
+  );
+}
+
+function SideBySideResult({ data }) {
+  return (
+    <div className="fade-in" style={s.resultBox}>
+      <div style={s.resultHeader}>
+        <span style={s.resultTitle}>{data.items.map(i => i.name).join(" vs ")}</span>
+        <span style={s.winnerBadge}>Winner: {data.winner}</span>
+      </div>
+      <div style={s.resultBody}>
+        <div style={s.sideGrid}>
+          {data.items.map(item => (
+            <div key={item.name} style={s.itemCard(item.name === data.winner)}>
+              <div style={s.itemCardHeader}>
+                <span style={s.itemCardName}>{item.name}</span>
+                {item.name === data.winner
+                  ? <span style={s.winStar}>★ Winner</span>
+                  : <span style={{ fontSize: 10, color: "var(--text3)" }}>Score: {item.score}/100</span>}
+              </div>
+              <div style={s.itemCardBody}>
+                <p style={s.summary}>{item.summary}</p>
+                <div style={s.prosConsGrid}>
+                  <div style={s.proConBox}>
+                    <div style={s.proConTitle("pro")}>Pros</div>
+                    <ul>{item.pros.map((p, i) => <li key={i} style={s.proConItem}>{p}</li>)}</ul>
+                  </div>
+                  <div style={s.proConBox}>
+                    <div style={s.proConTitle("con")}>Cons</div>
+                    <ul>{item.cons.map((c, i) => <li key={i} style={s.proConItem}>{c}</li>)}</ul>
+                  </div>
+                </div>
+                <ItemChat itemName={item.name} />
+              </div>
+            </div>
+          ))}
+        </div>
+        {data.categories && data.categories.length > 0 && (
+          <div style={s.tableWrap}>
+            <table style={s.table}>
+              <thead>
+                <tr>
+                  <th style={{ padding: "8px 12px", background: "var(--bg3)", color: "var(--text2)", fontWeight: 500, textAlign: "left", borderBottom: "0.5px solid var(--border2)" }}>Category</th>
+                  {data.items.map(item => (
+                    <th key={item.name} style={{ padding: "8px 12px", background: "var(--bg3)", color: "var(--text2)", fontWeight: 500, textAlign: "left", borderBottom: "0.5px solid var(--border2)" }}>{item.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.categories.map((cat, i) => (
+                  <tr key={i}>
+                    <td style={{ padding: "8px 12px", borderBottom: "0.5px solid var(--border)", color: "var(--text)", fontWeight: 500 }}>{cat.name}</td>
+                    {data.items.map(item => (
+                      <td key={item.name} style={{ padding: "8px 12px", borderBottom: "0.5px solid var(--border)", color: cat.winner === item.name ? "var(--success)" : "var(--text2)", fontWeight: cat.winner === item.name ? 600 : 400 }}>
+                        {cat.winner === item.name ? "✓ " : ""}{cat.explanation || "-"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div style={s.verdict}>
+          <div style={s.verdictLabel}>Verdict</div>
+          <div style={s.verdictText}>{data.verdict}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NormalResult({ data }) {
+  const items = data.items || [];
+  return (
+    <div className="fade-in" style={s.resultBox}>
+      <div style={s.resultHeader}>
+        <span style={s.resultTitle}>{items.join(" vs ")}</span>
+        {data.winner && <span style={s.winnerBadge}>Winner: {data.winner}</span>}
+      </div>
+      <div style={s.resultBody}>
+        {data.comparison && data.comparison.length > 0 && (
+          <div style={s.tableWrap}>
+            <table style={s.table}>
+              <thead>
+                <tr>
+                  <th style={{ padding: "8px 12px", background: "var(--bg3)", color: "var(--text2)", fontWeight: 500, textAlign: "left", borderBottom: "0.5px solid var(--border2)" }}>Category</th>
+                  {items.map(item => (
+                    <th key={item} style={{ padding: "8px 12px", background: "var(--bg3)", color: "var(--text2)", fontWeight: 500, textAlign: "left", borderBottom: "0.5px solid var(--border2)" }}>{item}</th>
+                  ))}
+                  <th style={{ padding: "8px 12px", background: "var(--bg3)", color: "var(--text2)", fontWeight: 500, textAlign: "left", borderBottom: "0.5px solid var(--border2)" }}>Winner</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.comparison.map((row, i) => (
+                  <tr key={i}>
+                    <td style={{ padding: "8px 12px", borderBottom: "0.5px solid var(--border)", color: "var(--text)", fontWeight: 500 }}>{row.category}</td>
+                    {items.map(item => (
+                      <td key={item} style={{ padding: "8px 12px", borderBottom: "0.5px solid var(--border)", color: "var(--text2)" }}>
+                        {row.values ? row.values[item] || "-" : "-"}
+                      </td>
+                    ))}
+                    <td style={{ padding: "8px 12px", borderBottom: "0.5px solid var(--border)", color: row.winner === "Tie" ? "var(--text3)" : "var(--success)", fontWeight: 600 }}>
+                      {row.winner || "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div style={{ ...s.multiGrid(items.length), marginTop: 12 }}>
+          {items.map(item => (
+            <div key={item} style={s.itemCard(item === data.winner)}>
+              <div style={s.itemCardHeader}>
+                <span style={s.itemCardName}>{item}</span>
+                {item === data.winner && <span style={s.winStar}>★ Winner</span>}
+              </div>
+              <div style={s.itemCardBody}>
+                <div style={s.prosConsGrid}>
+                  <div style={s.proConBox}>
+                    <div style={s.proConTitle("pro")}>Pros</div>
+                    <ul>{(data.pros?.[item] || []).map((p, i) => <li key={i} style={s.proConItem}>{p}</li>)}</ul>
+                  </div>
+                  <div style={s.proConBox}>
+                    <div style={s.proConTitle("con")}>Cons</div>
+                    <ul>{(data.cons?.[item] || []).map((c, i) => <li key={i} style={s.proConItem}>{c}</li>)}</ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={s.verdict}>
+          <div style={s.verdictLabel}>Verdict</div>
+          <div style={s.verdictText}>{data.verdict}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [theme, setTheme] = useState("dark");
+  const [items, setItems] = useState(["", ""]);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("cai_history") || "[]"); } catch { return []; }
+  });
+  const [activeHist, setActiveHist] = useState(null);
+
+  function toggleTheme() {
+    setTheme(t => t === "dark" ? "light" : "dark");
+  }
+
+  function updateItem(i, val) {
+    setItems(prev => { const n = [...prev]; n[i] = val; return n; });
+  }
+
+  function addItem() { if (items.length < 6) setItems(prev => [...prev, ""]); }
+  function removeItem(i) { setItems(prev => prev.filter((_, idx) => idx !== i)); }
+  function swapItems() { setItems(prev => { const n = [...prev]; [n[0], n[1]] = [n[1], n[0]]; return n; }); }
+
+  function loadSuggestion(s) { setItems([s[0], s[1]]); }
+
+  function saveHistory(label, data) {
+    const entry = { label, data, id: Date.now() };
+    const newHist = [entry, ...history].slice(0, 10);
+    setHistory(newHist);
+    localStorage.setItem("cai_history", JSON.stringify(newHist));
+    return entry.id;
+  }
+
+  function clearHistory() {
+    setHistory([]);
+    localStorage.removeItem("cai_history");
+    setActiveHist(null);
+  }
+
+  function loadHistory(item) {
+    setResult(item.data);
+    setActiveHist(item.id);
+  }
+
+  async function doCompare(mode) {
+    const filled = items.map(x => x.trim()).filter(Boolean);
+    if (filled.length < 2) { alert("Please enter at least 2 items"); return; }
+    setLoading(true);
+    setResult(null);
+    try {
+      const res = await fetch(`${BACKEND_URL}/compare`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: filled, mode }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setResult(data);
+      const id = saveHistory(filled.join(" vs "), data);
+      setActiveHist(id);
+    } catch (e) {
+      alert(e.message || "Something went wrong — please try again");
+    }
+    setLoading(false);
+  }
+
+  const isTwoItem = items.filter(x => x.trim()).length === 2;
+
+  return (
+    <div style={{ ...s.app }} className={theme === "light" ? "light" : ""}>
+      <div style={s.sidebar}>
+        <div style={s.sidebarHeader}>
+          <span style={s.logo}>CompareAI</span>
+          <button style={s.themeBtn} onClick={toggleTheme}>{theme === "dark" ? "☀️" : "🌙"}</button>
+        </div>
+        <div style={s.sidebarBody}>
+          <div style={s.histLabel}>History</div>
+          {history.length === 0
+            ? <div style={{ fontSize: 11, color: "var(--text3)", padding: "8px 4px" }}>No history yet</div>
+            : history.map(h => (
+              <div
+                key={h.id}
+                style={s.histItem(h.id === activeHist)}
+                onClick={() => loadHistory(h)}
+              >{h.label}</div>
+            ))}
+        </div>
+        {history.length > 0 && (
+          <button style={s.clearBtn} onClick={clearHistory}>Clear history</button>
+        )}
+      </div>
+
+      <div style={s.main}>
+        <div style={s.topBar}>
+          <div>
+            <div style={s.topTitle}>Compare anything</div>
+            <div style={s.topSub}>Add items, get an AI-powered verdict instantly</div>
+          </div>
+        </div>
+
+        <div style={s.content}>
+          <div style={s.inputSection}>
+            <div style={s.itemsRow}>
+              {items.map((val, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 100 }}>
+                  {i > 0 && <span style={s.vsBadge}>vs</span>}
+                  <input
+                    style={s.itemInput}
+                    placeholder={`Item ${i + 1}`}
+                    value={val}
+                    onChange={e => updateItem(i, e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && doCompare("normal")}
+                    onFocus={e => e.target.style.borderColor = "var(--accent)"}
+                    onBlur={e => e.target.style.borderColor = "var(--border2)"}
+                  />
+                  {items.length > 2 && (
+                    <button style={s.removeBtn} onClick={() => removeItem(i)}>×</button>
+                  )}
+                </div>
+              ))}
+              {items.length < 6 && (
+                <button style={s.addBtn} onClick={addItem}
+                  onMouseEnter={e => { e.target.style.borderColor = "var(--accent)"; e.target.style.color = "var(--accent)"; }}
+                  onMouseLeave={e => { e.target.style.borderColor = "var(--border2)"; e.target.style.color = "var(--text3)"; }}>
+                  + Add item
+                </button>
+              )}
+            </div>
+            <div style={s.btnRow}>
+              <button
+                style={s.btnPrimary}
+                onClick={() => doCompare("normal")}
+                disabled={loading}
+                onMouseEnter={e => !loading && (e.target.style.background = "var(--accent2)")}
+                onMouseLeave={e => (e.target.style.background = "var(--accent)")}
+              >
+                Compare
+              </button>
+              {isTwoItem && (
+                <button
+                  style={s.btnSecondary}
+                  onClick={() => doCompare("sidebyside")}
+                  disabled={loading}
+                  onMouseEnter={e => !loading && (e.target.style.background = "var(--bg3)")}
+                  onMouseLeave={e => (e.target.style.background = "none")}
+                >
+                  Side-by-side ⭐
+                </button>
+              )}
+              {items.length >= 2 && (
+                <button style={s.swapBtn} onClick={swapItems} title="Swap first two">⇄</button>
+              )}
+            </div>
+            <div style={s.chips}>
+              {SUGGESTIONS.map((sg, i) => (
+                <span
+                  key={i}
+                  style={s.chip}
+                  onClick={() => loadSuggestion(sg)}
+                  onMouseEnter={e => { e.target.style.borderColor = "var(--accent)"; e.target.style.color = "var(--accent)"; }}
+                  onMouseLeave={e => { e.target.style.borderColor = "var(--border2)"; e.target.style.color = "var(--text3)"; }}
+                >
+                  {sg.join(" vs ")}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {loading && <div style={s.resultBox}><Thinking /></div>}
+
+          {!loading && result && (
+            result.type === "sidebyside"
+              ? <SideBySideResult data={result} />
+              : <NormalResult data={result} />
+          )}
+
+          {!loading && !result && (
+            <div style={s.empty}>
+              <div style={s.emptyIcon}>⚡</div>
+              <p style={s.emptyText}>Enter two or more things above and hit Compare</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
